@@ -48,43 +48,280 @@
  </section>
  <div class="notice">ИМПЕРИЯ · Игровые монеты не имеют денежной стоимости.<br>Прогресс сохраняется на этом устройстве.</div>
 </div><div class="toast" id="toast"></div>
+ <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
-const businesses=[
+ 
+
+const SUPABASE_URL = 'https://zlfqgiyjkcrydybzltdk.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_YvgF0dJdo0D3Sci7xjP3CA_82rt-qFS';
+const API_URL = SUPABASE_URL + '/functions/v1/imperiya-api';
+
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
+const businesses = [
  {id:'lemon',name:'Лимонадная',desc:'Маленький старт большого дела',icon:'🍋',base:80,rate:1},
  {id:'coffee',name:'Кофейня',desc:'Кофе приносит стабильный доход',icon:'☕',base:350,rate:5},
  {id:'shop',name:'Магазин',desc:'Торговля работает круглосуточно',icon:'🏪',base:1400,rate:18},
  {id:'factory',name:'Фабрика',desc:'Настоящее промышленное производство',icon:'🏭',base:6500,rate:75},
  {id:'tower',name:'Бизнес-центр',desc:'Большая недвижимость — большой доход',icon:'🏙️',base:25000,rate:320}
 ];
-const defaults={coins:0,earned:0,taps:0,power:1,powerLevel:0,owned:{},lastDaily:'',claimed:{tap:false,biz:false},lastTick:Date.now()};
-let s={...defaults,...JSON.parse(localStorage.getItem('imperiyaSave')||'{}')};s.owned=s.owned||{};s.claimed=s.claimed||{};
-const $=id=>document.getElementById(id);
-function fmt(n){return Math.floor(n).toLocaleString('ru-RU')}
-function save(){s.lastTick=Date.now();localStorage.setItem('imperiyaSave',JSON.stringify(s))}
-function totalIncome(){return businesses.reduce((v,b)=>v+(s.owned[b.id]||0)*b.rate,0)}
-function cost(b){return Math.floor(b.base*Math.pow(1.48,s.owned[b.id]||0))}
-function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1500)}
-function add(n){s.coins+=n;s.earned+=n;render()}
-function render(){
- $('coins').textContent=fmt(s.coins);$('income').textContent=fmt(totalIncome());$('earned').textContent=fmt(s.earned)+' 🪙';$('power').textContent='+'+s.power+' 🪙';$('level').textContent=1+Math.floor(s.earned/1000);$('myScore').textContent=fmt(s.earned)+' 🪙';
- $('businessList').innerHTML=businesses.map(b=>{let count=s.owned[b.id]||0,c=cost(b);return `<div class="card"><div class="business-icon">${b.icon}</div><div class="info"><b>${b.name} <span style="color:#eac16e">×${count}</span></b><small>${b.desc} · +${b.rate} / сек</small></div><button class="buy" data-buy="${b.id}" ${s.coins<c?'disabled':''}>${fmt(c)} 🪙</button></div>`}).join('');
- businesses.forEach(b=>{});
- $('tapProgress').textContent=Math.min(s.taps,25)+'/25';$('tapBar').style.width=Math.min(100,s.taps/25*100)+'%';
- $('tapReward').disabled=s.taps<25||s.claimed.tap;$('tapReward').textContent=s.claimed.tap?'Получено':'+100';
- $('bizReward').disabled=!businesses.some(b=>(s.owned[b.id]||0)>0)||s.claimed.biz;$('bizReward').textContent=s.claimed.biz?'Получено':'+150';
- $('powerBuy').textContent=s.powerLevel?'Улучшено':'Купить · 150';$('powerBuy').disabled=!!s.powerLevel||s.coins<150;
- const today=new Date().toLocaleDateString('en-CA');let got=s.lastDaily===today;$('daily').disabled=got;$('daily').textContent=got?'Получено':'+250';$('dailyText').textContent=got?'Сегодняшний бонус уже получен':'Забирай награду раз в день';
- document.querySelectorAll('[data-buy]').forEach(btn=>btn.addEventListener('click',()=>buy(btn.dataset.buy)));
+
+const defaults = {
+ coins:0, earned:0, taps:0, power:1, powerLevel:0,
+ owned:{}, lastDaily:'', claimed:{tap:false,biz:false}
+};
+
+let s = {...defaults};
+let clickQueue = 0;
+let processingClicks = false;
+let collecting = false;
+
+const $ = id => document.getElementById(id);
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function fmt(n) {
+ return Math.floor(Number(n) || 0).toLocaleString('ru-RU');
 }
-function buy(id){let b=businesses.find(x=>x.id===id),c=cost(b);if(s.coins<c)return;s.coins-=c;s.owned[id]=(s.owned[id]||0)+1;toast('Предприятие приобретено!');render();save()}
-$('tap').addEventListener('click',()=>{s.taps++;add(s.power);save();if(s.taps===25)toast('Задание выполнено!')});
-$('powerBuy').addEventListener('click',()=>{if(s.powerLevel||s.coins<150)return;s.coins-=150;s.power*=2;s.powerLevel=1;toast('Сила нажатия увеличена!');render();save()});
-$('tapReward').addEventListener('click',()=>{if(s.taps<25||s.claimed.tap)return;s.claimed.tap=true;add(100);toast('Награда получена!');save()});
-$('bizReward').addEventListener('click',()=>{if(!businesses.some(b=>(s.owned[b.id]||0)>0)||s.claimed.biz)return;s.claimed.biz=true;add(150);toast('Награда получена!');save()});
-$('daily').addEventListener('click',()=>{let today=new Date().toLocaleDateString('en-CA');if(s.lastDaily===today)return;s.lastDaily=today;add(250);toast('Ежедневный бонус +250!');save()});
-document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===t));['business','tasks','rating'].forEach(id=>$(id).classList.toggle('hidden',id!==t.dataset.tab))}));
-let elapsed=Math.max(0,Math.min(3600,(Date.now()-(s.lastTick||Date.now()))/1000));if(elapsed>0){let bonus=totalIncome()*elapsed;s.coins+=bonus;s.earned+=bonus}
-setInterval(()=>{let inc=totalIncome();if(inc){s.coins+=inc/10;s.earned+=inc/10;render()}},100);
-render();save();
+
+function toast(t) {
+ $('toast').textContent = t;
+ $('toast').classList.add('show');
+ setTimeout(() => $('toast').classList.remove('show'), 1800);
+}
+
+async function api(action, extra = {}) {
+ if (!tg.initData) {
+  throw new Error('Открой игру через Telegram');
+ }
+
+ const response = await fetch(API_URL, {
+  method:'POST',
+  headers:{
+   'Content-Type':'application/json',
+   'apikey':SUPABASE_KEY
+  },
+  body:JSON.stringify({
+   initData:tg.initData,
+   action,
+   ...extra
+  })
+ });
+
+ const data = await response.json();
+
+ if (!response.ok || data.error || !data.player) {
+  throw new Error(data.error || 'Ошибка сервера');
+ }
+
+ return data;
+}
+
+function applyServerData(data) {
+ const p = data.player;
+
+ s.coins = Number(p.coins || 0);
+ s.earned = Number(p.total_earned || 0);
+ s.taps = Number(p.total_taps || 0);
+ s.power = Number(p.click_power || 1);
+ s.powerLevel = s.power > 1 ? 1 : 0;
+
+ s.lastDaily = p.last_daily
+  ? String(p.last_daily).slice(0,10)
+  : '';
+
+ s.claimed = {
+  tap:!!p.tap_reward_claimed,
+  biz:!!p.biz_reward_claimed
+ };
+
+ s.owned = {};
+
+ (data.businesses || []).forEach(b => {
+  s.owned[b.business_type] = Number(b.level || 0);
+ });
+
+ if (p.first_name) {
+  $('playerName').textContent = p.first_name;
+ }
+
+ if (tg.initDataUnsafe?.user?.username) {
+  $('playerName').textContent =
+   tg.initDataUnsafe.user.first_name || p.first_name || 'Предприниматель';
+ }
+}
+
+function totalIncome() {
+ return businesses.reduce(
+  (v,b) => v + (s.owned[b.id] || 0) * b.rate, 0
+ );
+}
+
+function cost(b) {
+ return Math.floor(b.base * Math.pow(1.48, s.owned[b.id] || 0));
+}
+
+function render() {
+ $('coins').textContent = fmt(s.coins);
+ $('income').textContent = fmt(totalIncome());
+ $('earned').textContent = fmt(s.earned) + ' 🪙';
+ $('power').textContent = '+' + s.power + ' 🪙';
+ $('level').textContent = 1 + Math.floor(s.earned / 1000);
+ $('myScore').textContent = fmt(s.earned) + ' 🪙';
+
+ $('businessList').innerHTML = businesses.map(b => {
+  const count = s.owned[b.id] || 0;
+  const c = cost(b);
+
+  return `<div class="card">
+   <div class="business-icon">${b.icon}</div>
+   <div class="info">
+    <b>${b.name} <span style="color:#eac16e">×${count}</span></b>
+    <small>${b.desc} · +${b.rate} / сек</small>
+   </div>
+   <button class="buy" data-buy="${b.id}" ${s.coins < c ? 'disabled' : ''}>
+    ${fmt(c)} 🪙
+   </button>
+  </div>`;
+ }).join('');
+
+ $('tapProgress').textContent = Math.min(s.taps,25) + '/25';
+ $('tapBar').style.width = Math.min(100,s.taps/25*100) + '%';
+
+ $('tapReward').disabled = s.taps < 25 || s.claimed.tap;
+ $('tapReward').textContent = s.claimed.tap ? 'Получено' : '+100';
+
+ $('bizReward').disabled =
+  !businesses.some(b => (s.owned[b.id] || 0) > 0) || s.claimed.biz;
+ $('bizReward').textContent = s.claimed.biz ? 'Получено' : '+150';
+
+ $('powerBuy').textContent = s.powerLevel ? 'Улучшено' : 'Купить · 150';
+ $('powerBuy').disabled = !!s.powerLevel || s.coins < 150;
+
+ const today = new Date().toISOString().slice(0,10);
+ const got = s.lastDaily === today;
+
+ $('daily').disabled = got;
+ $('daily').textContent = got ? 'Получено' : '+250';
+ $('dailyText').textContent = got
+  ? 'Сегодняшний бонус уже получен'
+  : 'Забирай награду раз в день';
+
+ document.querySelectorAll('[data-buy]').forEach(btn => {
+  btn.addEventListener('click', () => buy(btn.dataset.buy));
+ });
+}
+
+async function perform(action, extra = {}, successMessage = 'Готово!') {
+ try {
+  const data = await api(action, extra);
+  applyServerData(data);
+  render();
+  toast(successMessage);
+ } catch (error) {
+  toast(error.message);
+ }
+}
+
+async function buy(id) {
+ await perform('buy', {businessType:id}, 'Предприятие приобретено!');
+}
+
+async function processClicks() {
+ if (processingClicks) return;
+ processingClicks = true;
+
+ while (clickQueue > 0) {
+  clickQueue--;
+
+  try {
+   const data = await api('click');
+   applyServerData(data);
+   render();
+
+   if (s.taps === 25) toast('Задание выполнено!');
+  } catch (error) {
+   clickQueue = 0;
+   toast(error.message);
+   break;
+  }
+
+  if (clickQueue > 0) await delay(230);
+ }
+
+ processingClicks = false;
+}
+
+$('tap').addEventListener('click', () => {
+ clickQueue++;
+ processClicks();
+});
+
+$('powerBuy').addEventListener('click', () => {
+ perform('upgrade', {}, 'Сила нажатия увеличена!');
+});
+
+$('tapReward').addEventListener('click', () => {
+ perform('task', {task:'tap'}, 'Награда получена!');
+});
+
+$('bizReward').addEventListener('click', () => {
+ perform('task', {task:'biz'}, 'Награда получена!');
+});
+
+$('daily').addEventListener('click', () => {
+ perform('daily', {}, 'Ежедневный бонус получен!');
+});
+
+document.querySelectorAll('.tab').forEach(t => {
+ t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => {
+   x.classList.toggle('active', x === t);
+  });
+
+  ['business','tasks','rating'].forEach(id => {
+   $(id).classList.toggle('hidden', id !== t.dataset.tab);
+  });
+ });
+});
+
+async function collectIncome() {
+ if (collecting || document.hidden) return;
+ collecting = true;
+
+ try {
+  const data = await api('collect');
+  applyServerData(data);
+  render();
+ } catch (error) {
+  console.error('Ошибка сбора дохода:', error);
+ } finally {
+  collecting = false;
+ }
+}
+
+async function startGame() {
+ try {
+  const data = await api('init');
+  applyServerData(data);
+  render();
+  toast('Империя загружена!');
+ } catch (error) {
+  toast(error.message);
+ }
+}
+
+setInterval(collectIncome, 20000);
+
+document.addEventListener('visibilitychange', () => {
+ if (!document.hidden) collectIncome();
+});
+
+window.addEventListener('focus', collectIncome);
+
+startGame();
+
+
 </script>
 </body></html>
