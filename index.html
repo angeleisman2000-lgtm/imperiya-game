@@ -407,14 +407,17 @@ async function collectIncome() {
 }
 
 async function startGame() {
- try {
-  const data = await api('init');
-  applyServerData(data);
-  render();
-  toast('Империя загружена!');
- } catch (error) {
-  toast(error.message);
- }
+  $('playerName').textContent = 'Загрузка империи...';
+
+  try {
+    const data = await api('init');
+    applyServerData(data);
+    render();
+    toast('Империя загружена!');
+  } catch (error) {
+    $('playerName').textContent = 'Ошибка загрузки';
+    toast(error.message);
+  }
 }
 
 setInterval(collectIncome, 20000);
