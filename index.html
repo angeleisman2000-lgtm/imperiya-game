@@ -185,7 +185,6 @@ function render() {
  $('earned').textContent = fmt(s.earned) + ' 🪙';
  $('power').textContent = '+' + s.power + ' 🪙';
  $('level').textContent = 1 + Math.floor(s.earned / 1000);
- $('myScore').textContent = fmt(s.earned) + ' 🪙';
 
  $('businessList').innerHTML = businesses.map(b => {
   const count = s.owned[b.id] || 0;
