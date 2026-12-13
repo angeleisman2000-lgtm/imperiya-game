@@ -46,11 +46,48 @@
   <div class="card"><div class="business-icon">⚡</div><div class="info"><b>Сильная рука</b><small>Увеличивает доход за нажатие в 2 раза</small></div><button class="buy" id="powerBuy">Купить · 150</button></div>
  </section>
  <section id="tasks" class="hidden">
-  <div class="section-title"><h2>Ежедневные задания</h2><small>НАГРАДЫ</small></div>
-  <div class="card task"><div class="check">👆</div><div class="info"><b>Первый заработок</b><small>Нажми на кнопку 25 раз · <span id="tapProgress">0/25</span></small><div class="progress"><i id="tapBar"></i></div></div><button class="buy" id="tapReward" disabled>+100</button></div>
-  <div class="card task"><div class="check">🏢</div><div class="info"><b>Начинающий бизнесмен</b><small>Купи первое предприятие</small></div><button class="buy" id="bizReward" disabled>+150</button></div>
-  <div class="card task"><div class="check">🎁</div><div class="info"><b>Ежедневный бонус</b><small id="dailyText">Забирай награду раз в день</small></div><button class="buy" id="daily">Забрать</button></div>
- </section>
+  <div class="section-title">
+    <h2>Ежедневные задания</h2>
+    <small>НАГРАДЫ</small>
+  </div>
+
+  <div class="card task">
+    <div class="check">👆</div>
+    <div class="info">
+      <b>Первый заработок</b>
+      <small>Нажми на кнопку 25 раз · <span id="tapProgress">0/25</span></small>
+      <div class="progress"><i id="tapBar"></i></div>
+    </div>
+    <button class="buy" id="tapReward" disabled>+100</button>
+  </div>
+
+  <div class="card task">
+    <div class="check">🏢</div>
+    <div class="info">
+      <b>Начинающий бизнесмен</b>
+      <small>Купи первое предприятие</small>
+    </div>
+    <button class="buy" id="bizReward" disabled>+150</button>
+  </div>
+
+  <div class="card task">
+    <div class="check">🎁</div>
+    <div class="info">
+      <b>Ежедневный бонус</b>
+      <small id="dailyText">Забирай награду раз в день</small>
+    </div>
+    <button class="buy" id="daily">Забрать</button>
+  </div>
+
+  <div class="card task">
+    <div class="check">👥</div>
+    <div class="info">
+      <b>Пригласи друга</b>
+      <small>Получи 500 монет за каждого нового игрока. Друг получит 200 монет.</small>
+    </div>
+    <button class="buy" id="inviteFriend">Пригласить</button>
+  </div>
+</section>
  <section id="rating" class="hidden">
    <div class="section-title">
     <h2>Таблица лидеров</h2>
@@ -289,7 +326,22 @@ $('tapReward').addEventListener('click', () => {
 $('bizReward').addEventListener('click', () => {
  perform('task', {task:'biz'}, 'Награда получена!');
 });
+$('inviteFriend').addEventListener('click', () => {
+  const userId = tg.initDataUnsafe?.user?.id;
 
+  if (!userId) {
+    toast('Не удалось получить ID игрока');
+    return;
+  }
+
+  const referralLink =
+    `https://t.me/ImperiyaEmpireBot?startapp=ref_${userId}`;
+
+  const shareUrl =
+    `https://t.me/share/url?url=${encodeURIComponent(referralLink)}&text=${encodeURIComponent('Заходи в ИМПЕРИЮ! Играй и зарабатывай монеты вместе со мной 👑')}`;
+
+  tg.openTelegramLink(shareUrl);
+});
 $('daily').addEventListener('click', () => {
  perform('daily', {}, 'Ежедневный бонус получен!');
 });
