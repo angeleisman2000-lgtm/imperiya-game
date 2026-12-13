@@ -42,9 +42,16 @@
   <div class="card task"><div class="check">🎁</div><div class="info"><b>Ежедневный бонус</b><small id="dailyText">Забирай награду раз в день</small></div><button class="buy" id="daily">Забрать</button></div>
  </section>
  <section id="rating" class="hidden">
-  <div class="section-title"><h2>Таблица лидеров</h2><small>ЛОКАЛЬНЫЙ ДЕМО-РЕЖИМ</small></div>
-  <div class="card" style="display:block;padding:4px 13px"><div class="leader-row"><b>🥇 Ты</b><span id="myScore">0 🪙</span></div><div class="leader-row"><span>🥈 Алексей</span><span>12 500 🪙</span></div><div class="leader-row"><span>🥉 Мария</span><span>9 800 🪙</span></div><div class="leader-row"><span>4. Максим</span><span>7 200 🪙</span></div></div>
-  <p class="notice">Это демонстрационный рейтинг на твоём устройстве. Общий рейтинг всех игроков подключим через сервер.</p>
+   <div class="section-title">
+    <h2>Таблица лидеров</h2>
+    <small>ТОП-100 ИГРОКОВ</small>
+  </div>
+  <div id="leaderboardList">
+    <div class="card">Загружаем рейтинг...</div>
+  </div>
+  <button class="buy" id="refreshRating" style="width:100%;margin-top:10px">
+    Обновить рейтинг
+  </button>
  </section>
  <div class="notice">ИМПЕРИЯ · Игровые монеты не имеют денежной стоимости.<br>Прогресс сохраняется на этом устройстве.</div>
 </div><div class="toast" id="toast"></div>
@@ -283,8 +290,41 @@ document.querySelectorAll('.tab').forEach(t => {
   ['business','tasks','rating'].forEach(id => {
    $(id).classList.toggle('hidden', id !== t.dataset.tab);
   });
+    if (t.dataset.tab === 'rating') {
+   loadLeaderboard();
+  }
  });
 });
+
+async function loadLeaderboard() {
+  const list = $('leaderboardList');
+  list.innerHTML = '<div class="card">Загружаем рейтинг...</div>';
+
+  try {
+    const data = await api('leaderboard');
+    const players = data.result || [];
+
+    if (!players.length) {
+      list.innerHTML = '<div class="card">Пока игроков нет</div>';
+      return;
+    }
+
+    list.innerHTML = players.map(p => `
+      <div class="leader-row">
+        <b>${Number(p.player_rank) === 1 ? '🥇' : Number(p.player_rank) === 2 ? '🥈' : Number(p.player_rank) === 3 ? '🥉' : p.player_rank + '.'}
+          ${String(p.player_name || 'Игрок').replace(/[<>&"]/g, '')}
+        </b>
+        <span>${fmt(p.total_earned)} 🪙</span>
+      </div>
+    `).join('');
+  } catch (error) {
+    list.innerHTML = '<div class="card">Не удалось загрузить рейтинг</div>';
+    console.error('Ошибка рейтинга:', error);
+  }
+}
+
+$('refreshRating').addEventListener('click', loadLeaderboard);
+
 
 async function collectIncome() {
  if (collecting || document.hidden) return;
