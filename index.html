@@ -243,31 +243,35 @@ async function perform(action, extra = {}, successMessage = 'Готово!') {
 async function buy(id) {
  await perform('buy', {businessType:id}, 'Предприятие приобретено!');
 }
-
 async function processClicks() {
- if (processingClicks) return;
- processingClicks = true;
+  if (processingClicks) return;
 
- while (clickQueue > 0) {
-  clickQueue--;
+  processingClicks = true;
 
-  try {
-   const data = await api('click');
-   applyServerData(data);
-   render();
+  while (clickQueue > 0) {
+    const batch = Math.min(clickQueue, 10);
+    clickQueue -= batch;
 
-   if (s.taps === 25) toast('Задание выполнено!');
-  } catch (error) {
-   clickQueue = 0;
-   toast(error.message);
-   break;
+    try {
+      const data = await api('click', { clicks: batch });
+      applyServerData(data);
+      render();
+
+      if (s.taps >= 25 && !s.claimed.tap) {
+        toast('Задание выполнено!');
+      }
+    } catch (error) {
+      clickQueue = 0;
+      toast(error.message);
+      break;
+    }
   }
 
-  if (clickQueue > 0) await delay(230);
- }
-
- processingClicks = false;
+  processingClicks = false;
 }
+
+
+
 
 $('tap').addEventListener('click', () => {
  clickQueue++;
