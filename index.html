@@ -370,6 +370,9 @@ document.querySelectorAll('.tab').forEach(t => {
     if (t.dataset.tab === 'rating') {
    loadLeaderboard();
   }
+   if (t.dataset.tab === 'tasks') {
+  loadReferralStats();
+}
  });
 });
 
@@ -401,7 +404,20 @@ async function loadLeaderboard() {
 }
 
 $('refreshRating').addEventListener('click', loadLeaderboard);
+async function loadReferralStats() {
+  try {
+    const data = await api('referral_stats');
+    const stats = data.result || {};
 
+    $('referralCount').textContent = stats.invited_friends || 0;
+    $('referralEarned').textContent =
+      fmt(stats.earned_coins || 0) + ' 🪙';
+
+  } catch (error) {
+    console.error('Ошибка статистики приглашений:', error);
+    toast('Не удалось загрузить статистику приглашений');
+  }
+}
 
 async function collectIncome() {
  if (collecting || document.hidden) return;
